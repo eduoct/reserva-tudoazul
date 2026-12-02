@@ -2,6 +2,49 @@
 
 Versões anteriores à 1.6.2: ver `git log` (cada release é um commit `vX.Y.Z: …`).
 
+## 1.7.0 (02/12/2026): "📝 Abrir a página da reserva preenchida"
+
+**Pedido:** quando não quiser pular a página da reserva (booking.aspx: cancelamento,
+check-in/out, taxas no destino), ter outro botão que leve até ela com os hóspedes preenchidos.
+
+**O que mudou:**
+- Botão novo ao lado do "Continuar para o cupom" (que continua igual: POST 1 + POST 2, pula a
+  página). O novo faz **só o POST 1**, como navegação de formulário (`UID` + `optionID`), numa
+  **aba nova aberta no próprio clique** (`window.open` síncrono, sem `await` antes, para o
+  bloqueador de pop-up não barrar). A aba dos resultados espera o formulário da aba nova
+  renderizar (e o `$jbe.bookingPaxes` do site iniciar, porque o init dele limpa os inputs dos
+  pax) e preenche cada linha: tratamento, nome, sobrenome, nascimento, CPF, nº TudoAzul e
+  e-mail/telefone/nacionalidade da consulta, quando houver.
+- Preenche com o **jQuery da aba nova**: só assim os handlers do site recebem os eventos.
+  Tipo de documento com `change` + `[true]` (sem ele o handler do site apaga o número);
+  `input`/`change`/`blur` em documento, nº TudoAzul, nome, sobrenome e nascimento; a linha
+  extra (título/nome/nascimento) fica visível, senão o "Continuar" do site clica em "Validar
+  CPF" de todo mundo em vez de seguir. Nada do site é clicado.
+- Cada criança vai na linha com a idade dela (casa por tipo + idade). Se a página pedir idades
+  diferentes das da busca, só preenche as que batem e avisa.
+- Aviso na própria aba nova (preenchidos, o que a página ainda pede, nascimento que o site vai
+  recusar) e no painel.
+- **Plano B:** os hóspedes ficam no `localStorage` (`azulPaxPendente.v1`) por 15 min. Aba
+  bloqueada → o painel pergunta e abre na mesma aba; o favorito clicado na booking.aspx preenche
+  na hora, sem consulta, e apaga o pendente. Pendente vencido é apagado; de outra tarifa, ignorado.
+- **Pendente é dado pessoal (review do PR #4):** o 🗑 apaga o padrão **e** o pendente; toda
+  execução do favorito, em qualquer página do site, apaga o pendente vencido; "Cancelar" no
+  plano B, aba fechada antes de preencher, página de erro e página sem formulário apagam o
+  pendente na hora (só login, timeout e falha ao preencher o mantêm, porque aí o favorito na
+  aba nova ainda precisa dele). O pendente guarda também o rótulo hotel · quarto; se a
+  booking.aspx não mostrar a tarifa para conferir, o plano B preenche e diz de qual tarifa eram
+  os hóspedes.
+- **Confere depois de preencher:** 800 ms depois, relê nome e documento de cada linha
+  preenchida na aba nova. Se o init do site rodou depois e apagou, preenche de novo uma vez; se
+  apagar de novo, o aviso vira ⚠️ ("o site apagou depois de eu preencher") e o pendente fica
+  para o favorito preencher lá.
+- 🔴 Uma requisição por clique (a navegação do POST 1): nada de `results.ashx`, de consulta de
+  CPF automática nem de POST 2.
+- Na booking.aspx (modo formulário) o aviso do painel agora diz que as políticas estão na página.
+- 🩺 Diagnóstico: resultado do preenchimento (contagens e rótulos) e se há hóspedes guardados.
+- Testes: `test/test_pagina_preenchida.js` (aba nova falsa com jQuery próprio e o
+  `bookingPaxes.min.js` real do site quando ele está salvo).
+
 ## 1.6.4 (10/11/2026): o POST 2 sai do formulário do site
 
 **Problema:** Tauá Atibaia, 2 adultos + crianças de 2 e 7. Três tentativas (v1.6.1, v1.6.2,
