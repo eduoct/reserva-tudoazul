@@ -77,6 +77,7 @@ function linhas(win) {
     };
   });
 }
+function t0Clique(t) { return t.__t0 || 0; }
 function pendenteDe(t) { return JSON.parse(t.w.localStorage.getItem('azulPaxPendente.v1') || 'null'); }
 
 // ----------------------------------------------------------------------
@@ -310,6 +311,91 @@ teste('build minificado (docs/bookmarklet.js): v1.7.0 e o mesmo preenchimento da
   await aguardarAba(t);
   igual(linhas(t.aba().win).map((x) => x.idade + ':' + x.sobrenome), ['30:ADULTO UM', '30:ADULTO DOIS', '4:CRIANCA QUATRO', '7:CRIANCA SETE']);
   igual(t.chamadas, []);
+});
+
+// ── rodada 1 da review (PR #4): o pendente é dado pessoal — não pode ficar parado ──
+teste('🗑 do painel apaga também os hóspedes guardados (pendente), não só o padrão', async () => {
+  const t = montar({ barras: [BARRA], preset: PRESET, pendente: pendente() });
+  await espera(0);
+  assert.ok(pendenteDe(t), 'pré-condição: pendente válido guardado');
+  t.clicar('clear-preset');
+  assert.strictEqual(t.w.localStorage.getItem('azulPaxPreset.v1'), null, 'padrão ficou');
+  assert.strictEqual(pendenteDe(t), null, 'o 🗑 deixou o pendente (nome, CPF, nascimento) no navegador');
+  assert.ok(/hóspedes guardados/.test(t.log()), t.log());
+});
+
+teste('toda execução do favorito apaga o pendente vencido, mesmo fora da booking.aspx', async () => {
+  const venc = montar({ barras: [BARRA], preset: PRESET, pendente: pendente({ expira: Date.now() - 1000 }) });
+  await espera(0);
+  assert.strictEqual(venc.api.state.mode, 'results');
+  assert.strictEqual(pendenteDe(venc), null, 'vencido ficou no localStorage da tela de resultados');
+  const valido = montar({ barras: [BARRA], preset: PRESET, pendente: pendente() });
+  await espera(0);
+  assert.ok(pendenteDe(valido), 'o válido (plano B em curso) não pode sumir na tela de resultados');
+});
+
+teste('"Cancelar" no plano B (aba bloqueada) apaga o pendente: nada navegou, nada para preencher', async () => {
+  const t = await pronto({ janela: 'bloqueada', confirmar: false });
+  t.clicar('abrir-preenchida');
+  assert.strictEqual(t.confirmados.length, 1, 'tinha que perguntar');
+  assert.strictEqual(t.submissoes.length, 0, 'cancelou: não navega');
+  assert.strictEqual(pendenteDe(t), null, 'cancelou e o pendente ficou guardado');
+  assert.ok(/Libere pop-ups/.test(t.log()) && !/ficam guardados/.test(t.log()), t.log());
+});
+
+teste('aba fechada antes de preencher apaga o pendente', async () => {
+  const t = await pronto();
+  t.clicar('abrir-preenchida');
+  t.aba().fechada = true;
+  await aguardarAba(t);
+  assert.ok(/foi fechada antes de eu preencher/.test(t.log()), t.log());
+  assert.strictEqual(pendenteDe(t), null, 'aba fechada e o pendente ficou');
+});
+
+teste('init do site atrasado apaga o que o painel preencheu → confere e preenche de novo', async () => {
+  // o painel preenche aos ~3,6 s (3 s sem $jbe.bookingPaxes, em passos de 400 ms);
+  // o init do site roda aos 3,8 s da aba carregada e limpa o que foi preenchido
+  const t = await pronto({ siteReal: false, abaLimpaEm: [3800] });
+  t.__t0 = Date.now();
+  t.clicar('abrir-preenchida');
+  await aguardarAba(t, 9000);
+  await espera(Math.max(0, 4500 - (Date.now() - t0Clique(t))));   // olha DEPOIS do init do site
+  const L = linhas(t.aba().win);
+  igual(L.map((x) => x.sobrenome + ' ' + x.doc), [
+    'ADULTO UM 000.000.000-01', 'ADULTO DOIS 000.000.000-02',
+    'CRIANCA SETE 000.000.000-03', 'CRIANCA QUATRO 000.000.000-04'
+  ]);
+  assert.ok(/^✅ Página da reserva aberta numa aba nova, com 4 de 4/.test(t.log()), t.log());
+  assert.strictEqual(pendenteDe(t), null);
+  igual(t.chamadas, []);
+});
+
+teste('site apaga de novo depois do 2º preenchimento → ⚠️ (não ✅), pendente fica e manda usar o favorito', async () => {
+  // apaga aos 3,8 s (depois do 1º preenchimento) e aos 4,7 s (depois do 2º, ~4,4 s)
+  const t = await pronto({ siteReal: false, abaLimpaEm: [3800, 4700] });
+  t.clicar('abrir-preenchida');
+  await aguardarAba(t, 9000);
+  assert.ok(!/✅/.test(t.log()), 'disse ✅ com os campos vazios: ' + t.log());
+  assert.ok(/^⚠️ /.test(t.log()) && /apagou/.test(t.log()), t.log());
+  assert.ok(/Clique no favorito Reserva TudoAzul de novo NA PÁGINA QUE ABRIU/.test(t.log()), t.log());
+  assert.ok(pendenteDe(t), 'o pendente tem que ficar para o favorito preencher lá');
+  const aviso = t.aba().win.document.getElementById('azul-pax-aviso');
+  assert.ok(aviso && /apagou/.test(aviso.textContent), aviso && aviso.textContent);
+  igual(t.chamadas, []);
+});
+
+teste('plano B sem tarifa detectável na booking.aspx: preenche, mas avisa de qual tarifa eram os hóspedes', async () => {
+  const t = montar({ paginaBooking: true, semRefs: true, pendente: pendente({ rotulo: 'Hotel Teste · Quarto Duplo' }) });
+  await espera(0);
+  igual(linhas(t.w).map((x) => x.sobrenome), ['ADULTO UM', 'ADULTO DOIS', 'CRIANCA SETE', 'CRIANCA QUATRO']);
+  assert.ok(/não achei a tarifa desta página/i.test(t.log()) && /Hotel Teste · Quarto Duplo/.test(t.log()), t.log());
+});
+
+teste('pendente guarda o hotel/tarifa (só o rótulo, para o aviso)', async () => {
+  const t = await pronto({ janela: 'bloqueada' });
+  t.clicar('abrir-preenchida');
+  const pend = pendenteDe(t);
+  assert.ok(pend && typeof pend.rotulo === 'string' && pend.rotulo.length > 0, JSON.stringify(pend && pend.rotulo));
 });
 
 (async () => {

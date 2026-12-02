@@ -27,6 +27,17 @@ check-in/out, taxas no destino), ter outro botão que leve até ela com os hósp
 - **Plano B:** os hóspedes ficam no `localStorage` (`azulPaxPendente.v1`) por 15 min. Aba
   bloqueada → o painel pergunta e abre na mesma aba; o favorito clicado na booking.aspx preenche
   na hora, sem consulta, e apaga o pendente. Pendente vencido é apagado; de outra tarifa, ignorado.
+- **Pendente é dado pessoal (review do PR #4):** o 🗑 apaga o padrão **e** o pendente; toda
+  execução do favorito, em qualquer página do site, apaga o pendente vencido; "Cancelar" no
+  plano B, aba fechada antes de preencher, página de erro e página sem formulário apagam o
+  pendente na hora (só login, timeout e falha ao preencher o mantêm, porque aí o favorito na
+  aba nova ainda precisa dele). O pendente guarda também o rótulo hotel · quarto; se a
+  booking.aspx não mostrar a tarifa para conferir, o plano B preenche e diz de qual tarifa eram
+  os hóspedes.
+- **Confere depois de preencher:** 800 ms depois, relê nome e documento de cada linha
+  preenchida na aba nova. Se o init do site rodou depois e apagou, preenche de novo uma vez; se
+  apagar de novo, o aviso vira ⚠️ ("o site apagou depois de eu preencher") e o pendente fica
+  para o favorito preencher lá.
 - 🔴 Uma requisição por clique (a navegação do POST 1): nada de `results.ashx`, de consulta de
   CPF automática nem de POST 2.
 - Na booking.aspx (modo formulário) o aviso do painel agora diz que as políticas estão na página.

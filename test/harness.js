@@ -131,6 +131,11 @@ const ERRO_HTML = '<html><body><h1>Desculpe-nos, houve um erro</h1></body></html
  *   o.abaLogin      a aba nova recebe a caixa de login
  *   o.abaAjuste     ajuste(linha, info) nas linhas da aba nova
  *   o.siteReal      false = força o JS falso do site na aba nova
+ *   o.abaLimpaEm    [ms, …] (com o JS falso): o init do site só roda aos ms[0] da
+ *                   aba carregada e limpa os inputs dos pax de novo em cada ms seguinte
+ *                   (init atrasado que apaga o que o painel já preencheu)
+ *   o.confirmar     false = a pessoa clica "Cancelar" no confirm()
+ *   o.semRefs       booking.aspx sem UID/optionID detectáveis ($jbe.booking1 ausente)
  * Toda submissão de <form> vai para t.submissoes (o jsdom não navega).
  */
 function montar(o) {
@@ -190,7 +195,7 @@ function montar(o) {
       filters: {}
     }
   };
-  if (o.paginaBooking) {
+  if (o.paginaBooking && !o.semRefs) {
     const op = fx.item.availability.options[0];
     w.$jbe.booking1 = { options: { data: { UID: fx.uid, optionID: op.ID } } };
   }
@@ -224,7 +229,8 @@ function montar(o) {
   const chamadas = [];
   const alertas = [];
   w.alert = (m) => alertas.push(m);
-  w.confirm = () => true;
+  const confirmados = [];
+  w.confirm = (m) => { confirmados.push(m); return o.confirmar !== false; };
   w.fetch = function (url, init) {
     init = init || {};
     const u = String(url);
@@ -263,6 +269,7 @@ function montar(o) {
   return {
     w, api, chamadas, alertas, logs, panel, enviosForm, submissoes, abertas,
     aba: () => aba,
+    confirmados,
     log: () => (panel.querySelector('#azul-pax-log') || {}).textContent || '',
     post1: () => chamadas.filter((c) => c.url.indexOf('booking.aspx') > -1 && c.body.indexOf('action=book') < 0),
     post2: () => chamadas.filter((c) => c.url.indexOf('booking.aspx') > -1 && c.body.indexOf('action=book') > -1),
@@ -353,6 +360,11 @@ function paginaReserva(o, vc, campos) {
     w.jQuery.fn.validate = function () { return true; };
     w.jQuery.i18n = { get: (k) => k };
     w.eval(real);
+  } else if (o.abaLimpaEm && o.abaLimpaEm.length) {
+    // init do site atrasado: o painel cansa de esperar ($jbe.bookingPaxes) e preenche antes
+    const [primeiro, ...depois] = o.abaLimpaEm;
+    setTimeout(() => w.eval(SITE_FALSO), primeiro);
+    depois.forEach((ms) => setTimeout(() => w.jQuery('.js-booking-paxes-pax-row').find('input').val(''), ms));
   } else {
     w.eval(SITE_FALSO);
   }

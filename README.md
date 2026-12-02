@@ -29,9 +29,12 @@ próprio site com os hóspedes já preenchidos.
   cupom e concluir é você quem faz.
 - **Seus dados ficam no seu navegador.** O botão "Padrão" grava os passageiros no
   `localStorage` do próprio site, na sua máquina. O "📝 Abrir a página" também
-  guarda os hóspedes ali por **15 minutos** (para o caso de a aba nova ser
-  bloqueada) e apaga assim que usa. Nada é enviado para servidor nenhum — este
-  projeto não tem back-end.
+  guarda os hóspedes ali por até **15 minutos** (para o caso de a aba nova ser
+  bloqueada ou cair no login): apaga assim que preenche, ou quando não sobra o que
+  preencher (aba fechada, "Cancelar", página de erro). Se o navegador for fechado
+  antes, eles saem na próxima vez que o favorito rodar no site. O botão 🗑 apaga
+  na hora o padrão e os hóspedes guardados. Nada é enviado para servidor nenhum —
+  este projeto não tem back-end.
 - **A aba nova precisa de pop-up liberado.** Se o navegador bloquear, o painel
   pergunta se pode abrir a página da reserva na mesma aba; lá, clique no
   favorito de novo e ele preenche na hora.

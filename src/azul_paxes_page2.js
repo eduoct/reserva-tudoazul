@@ -364,8 +364,14 @@
     } catch (e) { log('❌ não consegui salvar: ' + e.message); }
   }
 
+  // 🗑: apaga TODO dado pessoal que o favorito guardou neste navegador — o padrão
+  // e os hóspedes guardados do "📝 Abrir a página da reserva preenchida" (pendente)
   function clearPreset() {
-    try { window.localStorage.removeItem(PRESET_KEY); log('padrão apagado deste navegador.'); }
+    try {
+      window.localStorage.removeItem(PRESET_KEY);
+      apagarPendente();
+      log('padrão e hóspedes guardados apagados deste navegador.');
+    }
     catch (e) { log('❌ ' + e.message); }
   }
 
@@ -1667,6 +1673,7 @@
     var item = {
       v: 1, criado: agora, expira: agora + PENDENTE_TTL_MS,
       refs: { UID: refs.UID, optionID: refs.optionID },
+      rotulo: rotuloDaTarifa(refs),
       checkin: state.checkin || '',
       paxes: state.paxes.map(function (p) {
         var o = {};
@@ -1678,7 +1685,16 @@
     catch (e) { return false; }
   }
 
-  // o pendente vencido some na leitura: dado pessoal não fica parado ali
+  // hotel · quarto da tarifa escolhida (para o aviso do plano B; nada pessoal)
+  function rotuloDaTarifa(refs) {
+    var c = (state.catalog || []).filter(function (x) { return x && x.optionID === refs.optionID; })[0];
+    if (!c) return '';
+    return [c.hotel, c.quarto].filter(Boolean).join(' · ');
+  }
+
+  // o pendente vencido some na leitura: dado pessoal não fica parado ali. Toda
+  // execução do favorito lê uma vez na abertura (em qualquer página do site), então
+  // o vencido some na próxima vez que o favorito rodar, não só na booking.aspx.
   function lerPendente() {
     var item = null;
     try { item = JSON.parse(window.localStorage.getItem(PENDENTE_KEY) || 'null'); } catch (e) { item = null; }
@@ -1702,6 +1718,12 @@
         (refsPagina.UID !== pend.refs.UID || refsPagina.optionID !== pend.refs.optionID)) {
       state.pendenteIgnorado = 'outra tarifa';
       return null;
+    }
+    if (!refsPagina || !refsPagina.UID || !refsPagina.optionID) {
+      // sem a tarifa desta página não dá para conferir: preenche, mas diz de qual
+      // tarifa eram os hóspedes (criança ainda passa pela checagem de idades)
+      state.pendenteSemConferir = 'ℹ️ Não achei a tarifa desta página para conferir com a dos hóspedes ' +
+        'guardados' + (pend.rotulo ? ' (' + pend.rotulo + ')' : '') + ' — confira se é a mesma reserva.';
     }
     return pend;
   }
@@ -1804,11 +1826,17 @@
     return r;
   }
 
+  function preenchimentoOk(r) {
+    return r.preenchidos > 0 && !r.divergencia && !(r.apagados && r.apagados.length);
+  }
+
   function textoDoPreenchimento(r, onde) {
-    var ok = r.preenchidos > 0 && !r.divergencia;
+    var ok = preenchimentoOk(r);
     return (ok ? '✅ ' : '⚠️ ') + onde + ', com ' + r.preenchidos + ' de ' + r.total + ' hóspede(s) preenchido(s).\n' +
       'Nada foi enviado. Na página da reserva, confira cancelamento, check-in/check-out e taxas no ' +
       'destino, e clique em "Continuar" do próprio site.' +
+      (r.apagados && r.apagados.length ? '\n\n⚠️ O site apagou depois de eu preencher (duas vezes): ' +
+        r.apagados.join(', ') + '.' : '') +
       (r.divergencia ? '\n\n⛔ ' + r.divergencia : '') +
       (r.vazios.length ? '\n\n⚠️ Sem dados no painel (preencha na página): ' + r.vazios.join(', ') : '') +
       (r.nascimentos.length ? '\n\n⚠️ O site vai recusar: ' + r.nascimentos.join(' · ') : '') +
@@ -1818,6 +1846,7 @@
   // para o 🩺: números e rótulos, nada pessoal
   function resumoDoPreenchimento(r) {
     return r.preenchidos + '/' + r.total + ' preenchidos' +
+      (r.apagados && r.apagados.length ? ' · apagados pelo site: ' + r.apagados.join(',') : '') +
       (r.vazios.length ? ' · vazios: ' + r.vazios.join(',') : '') +
       (r.divergencia ? ' · idades divergem' : '') +
       (r.faltam.length ? ' · obrigatórios vazios: ' + r.faltam.join(' | ') : '');
@@ -1829,7 +1858,7 @@
     var d = win.document;
     var velho = d.getElementById('azul-pax-aviso');
     if (velho) velho.parentNode.removeChild(velho);
-    var ok = r.preenchidos > 0 && !r.divergencia;
+    var ok = preenchimentoOk(r);
     var box = d.createElement('div');
     box.id = 'azul-pax-aviso';
     box.setAttribute('role', 'status');
@@ -1837,6 +1866,8 @@
       'background:#101828;color:#e6edf7;font:13px/1.45 system-ui,Segoe UI,Arial;border-radius:10px;' +
       'box-shadow:0 10px 40px rgba(0,0,0,.5);padding:12px 14px;border-left:4px solid ' + (ok ? '#48bb78' : '#ecc94b');
     var itens = [].concat(
+      r.apagados && r.apagados.length ? ['O site apagou depois de eu preencher: ' + r.apagados.join(', ') +
+        '. Clique no favorito Reserva TudoAzul nesta página para preencher de novo.'] : [],
       r.divergencia ? ['⛔ ' + r.divergencia] : [],
       r.vazios.length ? ['Sem dados no painel: ' + r.vazios.join(', ')] : [],
       r.nascimentos.length ? ['O site vai recusar: ' + r.nascimentos.join(' · ')] : [],
@@ -1883,8 +1914,33 @@
     }
   }
 
+  // Linhas que o painel preencheu e que estão vazias de novo (o init do site limpa
+  // os inputs dos pax quando roda — se rodar DEPOIS do preenchimento, apaga tudo).
+  // Lê do documento da aba (não dos $row guardados: o site pode ter trocado as linhas).
+  function linhasApagadas(win, r) {
+    var els = win.document.querySelectorAll('.js-booking-paxes-pax-row');
+    var out = [];
+    (r.linhas || []).forEach(function (p, i) {
+      if (!p.$row || (!p.name && !digits(p.doc))) return;
+      var el = els[i];
+      var val = function (n) {
+        var e = el && el.querySelector('[name="' + n + '"]');
+        return e ? String(e.value || '').trim() : null;      // null = a linha não tem o campo
+      };
+      var nome = val('pax-name'), doc = val('pax-document-number');
+      if (!el || (p.name && nome === '') || (digits(p.doc) && doc !== null && !digits(doc))) {
+        out.push(p.label || p.typeLabel);
+      }
+    });
+    return out;
+  }
+
+  var CONFERIR_MS = 800;
+
   // Espera a aba nova chegar na booking.aspx com o formulário e o JS do site
   // carregados, e preenche. Sem requisição nenhuma daqui: só olha a aba.
+  // Depois de preencher, confere uma vez (CONFERIR_MS): se o site apagou, preenche
+  // de novo; se apagou de novo, avisa ⚠️ e mantém o pendente para o favorito.
   function vigiarAbaNova(win, t0) {
     var formVistoEm = 0, semFormDesde = 0;
     function fim(msg) {
@@ -1892,10 +1948,56 @@
       render();
       log(msg);
     }
+    function concluir(r) {
+      if (r.apagados && r.apagados.length) {
+        state.ultimaPagina = resumoDoPreenchimento(r);
+        try { avisoNaPagina(win, r); } catch (e) { /* o aviso é cortesia */ }
+        fim(textoDoPreenchimento(r, 'Página da reserva aberta numa aba nova') + DICA_FAVORITO);
+        return;
+      }
+      apagarPendente();
+      state.ultimaPagina = resumoDoPreenchimento(r);
+      try { avisoNaPagina(win, r); } catch (e) { /* o aviso é cortesia */ }
+      fim(textoDoPreenchimento(r, 'Página da reserva aberta numa aba nova'));
+    }
+    function conferir(r, tentativa) {
+      setTimeout(function () {
+        var apagados;
+        try {
+          if (win.closed) {
+            apagarPendente();
+            state.ultimaPagina = 'aba fechada depois de preencher';
+            fim('⚠️ A aba da reserva foi fechada.');
+            return;
+          }
+          apagados = linhasApagadas(win, r);
+        } catch (e) {
+          state.ultimaPagina = 'sem acesso à aba nova depois de preencher';
+          fim('⚠️ Não consigo mais ler a aba nova (ela saiu do site da Azul?).' + DICA_FAVORITO);
+          return;
+        }
+        if (!apagados.length) { concluir(r); return; }
+        if (tentativa >= 2) { r.apagados = apagados; concluir(r); return; }
+        var r2;
+        try { r2 = preencherPaginaAberta(win, state.paxes); }
+        catch (e) {
+          state.ultimaPagina = 'falhou ao preencher de novo: ' + e.message;
+          fim('⚠️ O site apagou os hóspedes e não consegui preencher de novo: ' + e.message + DICA_FAVORITO);
+          return;
+        }
+        conferir(r2, tentativa + 1);
+      }, CONFERIR_MS);
+    }
     function passo() {
       var doc, href;
       try {
-        if (win.closed) { state.ultimaPagina = 'aba fechada antes de preencher'; fim('⚠️ A aba da reserva foi fechada antes de eu preencher.'); return; }
+        if (win.closed) {
+          // nada foi preenchido e a aba sumiu: o pendente não tem mais para onde ir
+          apagarPendente();
+          state.ultimaPagina = 'aba fechada antes de preencher';
+          fim('⚠️ A aba da reserva foi fechada antes de eu preencher.');
+          return;
+        }
         doc = win.document;
         href = String(win.location.href);
       } catch (e) {
@@ -1921,10 +2023,7 @@
               fim('⚠️ A página da reserva abriu, mas não consegui preencher daqui: ' + e.message + DICA_FAVORITO);
               return;
             }
-            apagarPendente();
-            state.ultimaPagina = resumoDoPreenchimento(r);
-            try { avisoNaPagina(win, r); } catch (e) { /* o aviso é cortesia */ }
-            fim(textoDoPreenchimento(r, 'Página da reserva aberta numa aba nova'));
+            conferir(r, 1);
             return;
           }
         } else if (!temForm) {
@@ -1933,6 +2032,9 @@
             var tipo = classifyBooking(doc, '');
             var aviso = warningFromHtml(doc);
             state.ultimaPagina = 'abriu sem formulário (' + tipo + ')';
+            // login: o pendente fica (o favorito preenche lá depois do login);
+            // erro/sem formulário: não há o que preencher, o pendente sai
+            if (tipo !== 'login') apagarPendente();
             if (tipo === 'login') {
               fim('⚠️ A página da reserva pediu login. Faça login naquela aba.' + DICA_FAVORITO);
             } else if (tipo === 'erro') {
@@ -1993,8 +2095,9 @@
       if (!confirm('O navegador bloqueou a aba nova.\n\nAbro a página da reserva NESTA aba?\n\n' +
                    'Lá, clique no favorito Reserva TudoAzul de novo: ele preenche os hóspedes na hora ' +
                    '(os dados ficam guardados por 15 min). Nada é enviado.')) {
-        log('⚠️ O navegador bloqueou a aba nova. Libere pop-ups para este site e clique de novo.\n' +
-            'Os hóspedes ficam guardados por 15 min.');
+        // nada navegou: o pendente não serve para nada (o próximo clique guarda de novo)
+        apagarPendente();
+        log('⚠️ O navegador bloqueou a aba nova. Libere pop-ups para este site e clique de novo.');
         return;
       }
       state.ultimaPagina = 'aba nova bloqueada → abriu nesta aba';
@@ -2032,6 +2135,8 @@
   })();
 
   var domRows = readPaxRows(document, true);
+  // toda execução do favorito: pendente vencido sai do localStorage (dado pessoal)
+  lerPendente();
   // v1.7.0, plano B: hóspedes que o painel da tela de resultados deixou guardados
   // ("📝 Abrir a página da reserva preenchida"). Valem 15 min e só para a mesma tarifa.
   var pendente = domRows.length ? pendenteDaPagina(detectRefs()) : null;
@@ -3031,9 +3136,11 @@
       var rp = preencherLinhasAbertas(state.paxes);
       rp.divergencia = divPendente;
       apagarPendente();
-      state.ultimaPagina = 'favorito na booking.aspx · ' + resumoDoPreenchimento(rp);
+      state.ultimaPagina = 'favorito na booking.aspx · ' + resumoDoPreenchimento(rp) +
+        (state.pendenteSemConferir ? ' · tarifa da página não conferida' : '');
       render();
-      log(textoDoPreenchimento(rp, 'Preenchi esta página com os hóspedes que o painel guardou'));
+      log(textoDoPreenchimento(rp, 'Preenchi esta página com os hóspedes que o painel guardou') +
+          (state.pendenteSemConferir ? '\n\n' + state.pendenteSemConferir : ''));
     } catch (e) {
       log('⚠️ Não consegui preencher com os hóspedes guardados: ' + e.message);
     }

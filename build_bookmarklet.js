@@ -134,8 +134,11 @@ async function main() {
     <p><strong>Seus dados ficam no seu navegador.</strong> Se você usar o botão "Padrão", nome,
     CPF, data de nascimento e número TudoAzul dos passageiros ficam salvos no
     <code>localStorage</code> do site, na sua máquina. O "📝 Abrir a página" também guarda os
-    hóspedes ali por 15 minutos e apaga assim que usa. Nada é enviado para mim nem para
-    lugar nenhum. Em computador compartilhado, use o botão 🗑 para apagar.</p>
+    hóspedes ali por até 15 minutos: apaga assim que preenche, ou quando não sobra o que
+    preencher (aba fechada, "Cancelar", página de erro). Se você fechar o navegador antes,
+    eles saem na próxima vez que o favorito rodar no site. Nada é enviado para mim nem para
+    lugar nenhum. Em computador compartilhado, use o botão 🗑: ele apaga o padrão e os
+    hóspedes guardados na hora.</p>
     <p><strong>Pode parar de funcionar a qualquer momento.</strong> Ele depende de como o site está
     montado hoje. Se a Azul mudar alguma coisa, quebra — e pode quebrar sem aviso.</p>
   </div>
