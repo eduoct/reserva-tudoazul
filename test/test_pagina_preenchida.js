@@ -302,10 +302,11 @@ teste('diagnóstico: resultado do preenchimento sem nome, CPF ou nascimento', as
   });
 });
 
-teste('build minificado (docs/bookmarklet.js): v1.7.0 e o mesmo preenchimento da aba nova', async () => {
+teste('build minificado (docs/bookmarklet.js): versão do fonte e o mesmo preenchimento da aba nova', async () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'docs', 'bookmarklet.js'), 'utf8');
   const t = await pronto({ src, abaIdades: [4, 7] });
-  assert.strictEqual(t.api.version, '1.7.0');
+  const versaoFonte = /var VERSION = '([^']+)'/.exec(fs.readFileSync(path.join(__dirname, '..', 'src', 'azul_paxes_page2.js'), 'utf8'))[1];
+  assert.strictEqual(t.api.version, versaoFonte, 'docs/bookmarklet.js velho: rode npm run build e copie para docs/');
   t.clicar('abrir-preenchida');
   assert.strictEqual(t.abertas.length, 1);
   await aguardarAba(t);
