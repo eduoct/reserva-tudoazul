@@ -1,0 +1,35 @@
+name: ci
+
+# Repo PÚBLICO: roda no runner hospedado do GitHub (minuto grátis em repo público).
+# Nunca no runner self-hosted ocap-ci: num repo público qualquer fork abriria PR que roda
+# código lá (regra do eduoct/ocap-ci-runner). MC #502.
+# Portão: os testes do bookmarklet (jsdom) e o build. Sem segredo, sem deploy (o Pages
+# continua publicando pelo fluxo dele).
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Dependências (sem lockfile no repo)
+        run: npm install --no-audit --no-fund
+      - name: Testes
+        run: npm test
+      - name: Build do bookmarklet
+        run: npm run build
