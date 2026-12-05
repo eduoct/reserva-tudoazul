@@ -138,7 +138,23 @@ const ERRO_HTML = '<html><body><h1>Desculpe-nos, houve um erro</h1></body></html
  *   o.semRefs       booking.aspx sem UID/optionID detectáveis ($jbe.booking1 ausente)
  * Toda submissão de <form> vai para t.submissoes (o jsdom não navega).
  */
-function montar(o) {
+// v1.8.0: celular simulado. jsdom não tem layout: aqui só se fixa o que o script
+// lê da tela (innerWidth/innerHeight) e o que o matchMedia('(pointer: coarse)') diz.
+function simularTela(w, o) {
+  if (o.largura) {
+    Object.defineProperty(w, 'innerWidth', { configurable: true, writable: true, value: o.largura });
+    Object.defineProperty(w, 'innerHeight', { configurable: true, writable: true, value: o.altura || 760 });
+  }
+  if (o.toque != null) {
+    w.matchMedia = (q) => ({ matches: !!o.toque && /pointer:\s*coarse/.test(q), media: q,
+                             addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} });
+  }
+  if (o.clipboard) Object.defineProperty(w.navigator, 'clipboard', { configurable: true, value: o.clipboard });
+}
+
+// HTML da página de resultados (ou da booking.aspx, `o.paginaBooking`) que o painel lê.
+// v1.8.0: também usado pelo e2e_celular.js, no navegador de verdade.
+function paginaResultadosHtml(o) {
   o = o || {};
   const fx = fixture('www_taua_cache_item.json');
   const opcoes = fx.item.availability.options.map((x) =>
@@ -148,9 +164,15 @@ function montar(o) {
     : `<div id="header">${(o.barras || []).map(roomSelectorHtml).join('\n')}</div>
     <div class="search-summary__paxes">1 Apartamentos 4 Hóspedes</div>
     <div class="results-list"><div class="result" data-uid="${fx.uid}">${opcoes}</div></div>`;
-  const html = `<!doctype html><html><head></head><body>
+  return `<!doctype html><html><head></head><body>
     ${corpo}
   </body></html>`;
+}
+
+function montar(o) {
+  o = o || {};
+  const fx = fixture('www_taua_cache_item.json');
+  const html = paginaResultadosHtml(o);
 
   const logs = [];
   const vc = new VirtualConsole();
@@ -263,6 +285,7 @@ function montar(o) {
     return Promise.reject(new Error('requisição inesperada no teste: ' + u));
   };
 
+  simularTela(w, o);
   w.eval(o.src || SRC_ATUAL);
   const api = w.__azulPax;
   const panel = w.document.getElementById('azul-pax-panel');
@@ -346,6 +369,7 @@ function paginaReserva(o, vc, campos) {
     runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole: vc
   });
   const w = dom.window;
+  simularTela(w, o);
   w.eval(JQUERY);
   w.$jbe = { booking1: { options: { data: { UID: campos.UID, optionID: campos.optionID } } } };
   w.__eventos = [];
@@ -403,4 +427,4 @@ function abaFalsa(nome, o, vc) {
 
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 
-module.exports = { montar, fixture, espera, PESSOAS, roomSelectorHtml, bookingHtml, JSDOM, JQUERY, jsDoSite };
+module.exports = { simularTela, paginaResultadosHtml, SITE_FALSO, montar, fixture, espera, PESSOAS, roomSelectorHtml, bookingHtml, JSDOM, JQUERY, jsDoSite };

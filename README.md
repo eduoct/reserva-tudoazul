@@ -107,6 +107,30 @@ da reserva preenchida" (`test/test_pagina_preenchida.js`: aba nova falsa com
 jQuery próprio, `window.open` no mesmo tique do clique, criança na linha da
 idade, eventos do site, plano B) e o build minificado de `docs/`.
 
+`test/test_celular.js` (no `npm test`) cobre o painel no celular: largura pela
+tela, fonte de 16 px nos campos no toque, botões que quebram linha, arrastar com
+Pointer Events, diagnóstico sem console e o aviso 📱 do "📝 Abrir a página".
+
+### Teste no navegador de verdade, em viewport de celular
+
+    npm i --no-save playwright && npx playwright install webkit chromium
+    node test/e2e_celular.js
+
+Roda no WebKit (motor do Safari, iPhone 13 e iPhone SE) e no Chromium (Chrome do
+Android, Pixel 7), com a emulação de aparelho do Playwright. Toda URL é
+respondida por `page.route` (nada sai para a internet). Confere painel dentro da
+tela, sem rolagem horizontal, campos ≥ 16 px, zoom igual depois de tocar num
+campo, a aba do "📝" preenchida e o diagnóstico para copiar; grava as telas em
+`.github/screenshots/v1.8.0/`. Em distro onde o Playwright não tem WebKit (ex.:
+Ubuntu 26.04), use o container oficial:
+
+    npm i --no-save playwright@1.58.2           # fora do container, uma vez
+    docker run --rm --network none --ipc=host -u "$(id -u):$(id -g)" -e HOME=/tmp \
+      -v "$PWD":/repo -w /repo mcr.microsoft.com/playwright:v1.58.2-noble \
+      node test/e2e_celular.js
+
+Fica fora do `npm test` porque precisa dos navegadores.
+
 Se o JS do site estiver salvo localmente (`AZUL_SITE_JS=<dir>` com
 `consultas/2026-11-10-booking-criancas/js_bookingPaxes.min.js` e
 `spike/js_base.min.js`), o teste compara o POST 2 byte a byte com o serializer

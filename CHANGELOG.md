@@ -2,6 +2,43 @@
 
 Versões anteriores à 1.6.2: ver `git log` (cada release é um commit `vX.Y.Z: …`).
 
+## 1.8.0 (05/12/2026): funciona no celular (iPhone Safari / Chrome Android)
+
+**Pedido:** Edu perguntou se dá para rodar no celular (MC #503). Até a 1.7.0 a página de
+instalação dizia "em celular não funciona": o painel tinha 410 px fixos e saía da tela.
+
+**O que mudou:**
+- **Painel pela tela.** Abaixo de 440 px de largura (celular em pé) ocupa a largura toda, com
+  8 px de margem, e a altura visível (`100dvh`: a barra do Safari/Chrome entra e sai); rola por
+  dentro sem levar a página junto (`overscroll-behavior:contain`). Deitado ou no computador,
+  continua com 410 px no canto direito. Girar o celular ou redimensionar a janela reposiciona.
+  Minimizado: 260 px no canto.
+- **Campos com 16 px no toque** (`pointer: coarse`): abaixo disso o Safari do iPhone dá zoom na
+  página a cada campo tocado. Teclado numérico em CPF, nascimento e nº TudoAzul (`inputmode`).
+- **Nada espremido:** `min-width:0` nos campos (sem ele o `<input>` não encolhe e a linha vaza);
+  o nº TudoAzul desce de linha em tela estreita em vez de cortar a data; os botões
+  "Continuar para o cupom" / "📝 Abrir a página" e Consultar/Salvar/Apagar quebram linha.
+- **`color-scheme:dark` no painel:** sem ele o `<select>` nativo do celular sai claro, com o texto
+  claro do painel por cima (ilegível no WebKit).
+- **✕ e — com alvo de 36 px.**
+- **Arrastar com Pointer Events** (mouse, dedo, caneta), também pelo título. No celular em pé
+  não arrasta: o painel já ocupa a largura e o gesto tem que rolar.
+- **📝 no celular:** o log avisa que o navegador pode pausar a aba de trás (o Safari do iPhone
+  pausa quase na hora) e manda tocar no favorito na página que abriu (o plano B da 1.7.0: os
+  hóspedes ficam guardados 15 min). O aviso na aba nova também ocupa a largura da tela.
+- **🩺 Diagnóstico sem console:** se o clipboard não existir ou recusar (comum no Safari), o
+  texto aparece num campo para selecionar e copiar. O diagnóstico ganhou a linha
+  `tela: LxA · toque: sim/não · painel: celular/canto direito`.
+- **Página de instalação:** seção "Instalar no celular" (iPhone Safari: favorito editado com o
+  código; Chrome Android: favorito editado e rodado pela barra de endereço, porque o menu de
+  favoritos não roda `javascript:`), botão "📋 Copiar o código do favorito", aviso de que no
+  app da Azul e no Firefox do Android não roda.
+- Testes: `test/test_celular.js` (jsdom, no `npm test`) e `test/e2e_celular.js` (Playwright,
+  WebKit + Chromium em viewport de iPhone 13, iPhone SE e Pixel 7; fora do `npm test`).
+
+**Falta:** o teste real, logado, no iPhone e num Android. A emulação não reproduz a pausa da aba
+de trás nem o site de verdade no celular.
+
 ## 1.7.0 (02/12/2026): "📝 Abrir a página da reserva preenchida"
 
 **Pedido:** quando não quiser pular a página da reserva (booking.aspx: cancelamento,
