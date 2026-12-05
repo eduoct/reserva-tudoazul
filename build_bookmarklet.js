@@ -110,7 +110,9 @@ async function main() {
   <p class="ver">versão ${versao} · ${how} · ${(bookmarklet.length / 1024).toFixed(1)} KB</p>
 
   <p>Um atalho para a tela de resgate de hotéis do TudoAzul. Ele monta os dados dos
-  passageiros e leva direto para a página de confirmação — que é onde fica o campo de cupom.</p>
+  passageiros e leva direto para a página de confirmação — que é onde fica o campo de cupom.
+  Ou, se você preferir não pular nada, abre a página da reserva do próprio site com os
+  hóspedes já preenchidos.</p>
 
   <div class="box risco">
     <h2>Leia antes de instalar</h2>
@@ -118,16 +120,25 @@ async function main() {
     não tem qualquer relação com a empresa e não vem com garantia de funcionamento,
     de resultado ou de suporte. Ao instalar e usar, você assume a responsabilidade
     pelo que fizer com ele.</p>
-    <p><strong>Você não vê as políticas do hotel pelo caminho.</strong> No fluxo normal do site
-    existe uma página, antes da confirmação, que mostra as regras do hotel: cancelamento,
-    horário de check-in e check-out, taxas cobradas no destino. Este atalho não passa por
+    <p><strong>"Continuar para o cupom" pula as políticas do hotel.</strong> No fluxo normal do
+    site existe uma página, antes da confirmação, que mostra as regras do hotel: cancelamento,
+    horário de check-in e check-out, taxas cobradas no destino. Esse botão não passa por
     ela. Nada é reservado nesse pulo — mas <strong>confira essas condições na tela de
     confirmação antes de finalizar o resgate</strong>. O painel avisa quando a tarifa é não
     reembolsável; o resto das regras é por sua conta.</p>
+    <p><strong>"📝 Abrir a página da reserva preenchida" não pula nada.</strong> Abre essa página
+    do site numa aba nova, com os hóspedes já preenchidos, e não envia nada: você lê as
+    políticas e segue pelo botão "Continuar" do próprio site. Precisa de pop-up liberado
+    para o site; se o navegador bloquear, o painel abre na mesma aba e você clica no
+    favorito de novo lá.</p>
     <p><strong>Seus dados ficam no seu navegador.</strong> Se você usar o botão "Padrão", nome,
     CPF, data de nascimento e número TudoAzul dos passageiros ficam salvos no
-    <code>localStorage</code> do site, na sua máquina. Nada é enviado para mim nem para
-    lugar nenhum. Em computador compartilhado, use o botão 🗑 para apagar.</p>
+    <code>localStorage</code> do site, na sua máquina. O "📝 Abrir a página" também guarda os
+    hóspedes ali por até 15 minutos: apaga assim que preenche, ou quando não sobra o que
+    preencher (aba fechada, "Cancelar", página de erro). Se você fechar o navegador antes,
+    eles saem na próxima vez que o favorito rodar no site. Nada é enviado para mim nem para
+    lugar nenhum. Em computador compartilhado, use o botão 🗑: ele apaga o padrão e os
+    hóspedes guardados na hora.</p>
     <p><strong>Pode parar de funcionar a qualquer momento.</strong> Ele depende de como o site está
     montado hoje. Se a Azul mudar alguma coisa, quebra — e pode quebrar sem aviso.</p>
   </div>
@@ -162,12 +173,15 @@ async function main() {
         próximas buscas.</li>
     <li><strong>Continuar para o cupom</strong> leva para a tela de confirmação, onde fica o
         campo de cupom.</li>
+    <li>Ou <strong>📝 Abrir a página da reserva preenchida</strong>: abre a página da reserva do
+        site numa aba nova, com os hóspedes preenchidos. Confira as políticas lá e clique em
+        "Continuar" do site.</li>
   </ol>
 
   <div class="box ok">
-    <strong>Ele não reserva nada.</strong> O atalho para na tela de confirmação. Aplicar o
-    cupom e concluir o resgate continua sendo você quem faz — e é lá que dá para conferir
-    as condições antes de fechar.
+    <strong>Ele não reserva nada.</strong> O "Continuar para o cupom" para na tela de
+    confirmação; o "📝 Abrir a página" só preenche. Aplicar o cupom e concluir o resgate
+    continua sendo você quem faz — e dá para conferir as condições antes de fechar.
   </div>
 
   <div class="box aviso">
