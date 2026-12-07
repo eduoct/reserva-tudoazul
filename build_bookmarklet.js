@@ -101,6 +101,10 @@ async function main() {
   .risco h2 { margin-top:0; color:#fc8181 }
   .aviso { border-left:3px solid #ecc94b; background:#1a1a10 }
   .ok { border-left:3px solid #48bb78; background:#0f1a14 }
+  .copiar { display:inline-block; background:#2c5282; color:#fff; border:1px solid #63b3ed;
+            border-radius:8px; padding:12px 20px; font:600 16px system-ui, Arial; cursor:pointer; min-height:44px }
+  .so-celular { display:none }
+  @media (pointer: coarse), (max-width: 600px) { .so-celular { display:block } .so-pc { display:none } }
   textarea { width:100%; height:110px; margin-top:8px; background:#101828; color:#8aa0b8;
              border:1px solid #2d3748; border-radius:6px; padding:8px; font:11px monospace }
   footer { color:#5c6b7f; font-size:13px; margin-top:44px; border-top:1px solid #1e2836; padding-top:16px }
@@ -144,7 +148,11 @@ async function main() {
   </div>
 
   <h2>Instalar</h2>
-  <p>Arraste o botão abaixo para a sua barra de favoritos:</p>
+  <div class="box aviso so-celular">
+    <strong>Está no celular?</strong> No celular não dá para arrastar: vá direto para
+    <a href="#celular" style="color:#00a3e0">Instalar no celular</a>.
+  </div>
+  <p class="so-pc">Arraste o botão abaixo para a sua barra de favoritos:</p>
   <p><a class="drag" href="${loader.replace(/"/g, '&quot;')}">🐦 Reserva TudoAzul</a></p>
   <div class="hint">Não está vendo a barra de favoritos? <code>Ctrl+Shift+B</code> no Windows,
   <code>Cmd+Shift+B</code> no Mac.</div>
@@ -160,11 +168,55 @@ async function main() {
           href="${bookmarklet.replace(/"/g, '&quot;')}">🐦 Reserva TudoAzul v${versao} (fixa)</a></p>
   </details>
 
+  <h2 id="celular">Instalar no celular</h2>
+  <p>Funciona no <strong>Safari do iPhone</strong> e no <strong>Chrome do Android</strong>, no
+  navegador, logado no site <code>tudoazul.azulviagens.com.br</code> ou
+  <code>www.azulviagens.com.br</code>. <strong>Não funciona no app da Azul</strong>, só no navegador.
+  O jeito é o mesmo nos dois: um favorito cujo endereço é o código abaixo.</p>
+  <p><button type="button" class="copiar" id="copiar-loader">📋 Copiar o código do favorito</button>
+  <span class="hint" id="copiar-status" role="status"></span></p>
+
+  <h3>iPhone (Safari)</h3>
+  <ol>
+    <li>Toque em <strong>📋 Copiar o código do favorito</strong> acima.</li>
+    <li>Ainda nesta página, toque no botão de compartilhar (o quadrado com a seta) →
+        <strong>Adicionar Favorito</strong>. Troque o nome para <strong>Reserva TudoAzul</strong> e salve.</li>
+    <li>Abra os favoritos (o ícone de livro) → <strong>Editar</strong> → toque no
+        <strong>Reserva TudoAzul</strong>. No campo do endereço, apague tudo, cole o código
+        e toque em <strong>OK</strong>.</li>
+    <li>Para usar: na tela de resultados do site, abra os favoritos e toque em
+        <strong>Reserva TudoAzul</strong>. Ou digite <code>Reserva TudoAzul</code> na barra de
+        endereço e toque no favorito que aparece na lista.</li>
+  </ol>
+
+  <h3>Android (Chrome)</h3>
+  <ol>
+    <li>Toque em <strong>📋 Copiar o código do favorito</strong> acima.</li>
+    <li>No menu <strong>⋮</strong>, toque na estrela ☆ para salvar esta página nos favoritos e
+        depois em <strong>Editar</strong>. Nome: <strong>Reserva TudoAzul</strong>. No endereço (URL),
+        apague tudo e cole o código. Volte para salvar.</li>
+    <li>Para usar: na tela de resultados do site, toque na barra de endereço, digite
+        <code>Reserva TudoAzul</code> e toque na sugestão com a estrela (o favorito).
+        <strong>Abrir pelo menu de favoritos não roda o código no Chrome do Android</strong>:
+        tem que ser pela barra de endereço.</li>
+  </ol>
+  <div class="box aviso">
+    <strong>No celular:</strong> o painel ocupa a largura da tela e rola por dentro; o — no topo
+    minimiza. O <strong>📝 Abrir a página da reserva preenchida</strong> abre outra aba, e o
+    celular costuma pausar a aba que ficou para trás. Se a página da reserva abrir sem os
+    hóspedes, toque no favorito nela: ele preenche na hora (os dados ficam guardados por 15 min).
+    O <strong>🩺 Diagnóstico</strong> mostra o texto num campo para copiar, se o celular não deixar
+    copiar sozinho.<br>
+    <strong>Firefox do Android não roda favoritos de código</strong> (só com uma extensão como o
+    Tampermonkey): use o Chrome. Outros navegadores (Samsung Internet, Edge, Brave) não foram testados.
+  </div>
+
   <h2>Usar</h2>
   <ol>
     <li>Entre no TudoAzul e <strong>faça login</strong>.</li>
     <li>Faça a busca de hotel normalmente, com a quantidade certa de pessoas.</li>
-    <li>Na tela de resultados, clique no favorito. O painel abre no canto direito.</li>
+    <li>Na tela de resultados, clique no favorito. O painel abre no canto direito (no celular,
+        ocupa a largura da tela).</li>
     <li>Escolha o hotel e a tarifa no menu. A lista segue a ordem da tela.</li>
     <li>Informe o documento de cada passageiro e clique em <strong>Consultar CPFs</strong> — se
         houver cadastro no TudoAzul, nome e nascimento vêm preenchidos. Se não houver,
@@ -192,7 +244,8 @@ async function main() {
 
   <h2>Requisitos</h2>
   <ul>
-    <li>Navegador de computador (Chrome, Edge, Firefox ou Brave). Em celular não funciona.</li>
+    <li>Computador: Chrome, Edge, Firefox ou Brave. Celular: Safari do iPhone ou Chrome do
+        Android (veja <a href="#celular" style="color:#00a3e0">Instalar no celular</a>). No app da Azul não funciona.</li>
     <li>Estar logado no TudoAzul.</li>
   </ul>
 
@@ -200,8 +253,26 @@ async function main() {
     <summary style="cursor:pointer;color:#8aa0b8">Instalar na mão (se o arrastar não funcionar)</summary>
     <p class="hint">Crie um favorito novo com qualquer nome e cole o texto abaixo no campo de
     endereço. Se o navegador apagar o <code>javascript:</code> do começo, digite de volta antes de salvar.</p>
-    <textarea readonly onclick="this.select()">${loader.replace(/</g, '&lt;')}</textarea>
+    <textarea readonly onclick="this.select()" id="loader-texto">${loader.replace(/</g, '&lt;')}</textarea>
   </details>
+  <script>
+  (function () {
+    var b = document.getElementById('copiar-loader'), st = document.getElementById('copiar-status');
+    var ta = document.getElementById('loader-texto');
+    function manual() {
+      ta.closest('details').open = true;
+      ta.focus(); ta.select();
+      try { ta.setSelectionRange(0, ta.value.length); } catch (e) {}
+      st.textContent = 'Não consegui copiar sozinho: o código está selecionado no campo lá embaixo. Copie de lá.';
+    }
+    b.addEventListener('click', function () {
+      if (!navigator.clipboard || !navigator.clipboard.writeText) { manual(); return; }
+      navigator.clipboard.writeText(ta.value).then(function () {
+        st.textContent = '✅ Copiado. Agora crie o favorito (passos abaixo).';
+      }, manual);
+    });
+  })();
+  </script>
 
   <div class="box ok" style="text-align:center">
     <p style="margin:0 0 4px;font-size:18px"><strong>Salvou a sua viagem?</strong></p>

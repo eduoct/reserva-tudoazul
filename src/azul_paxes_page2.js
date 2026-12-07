@@ -52,7 +52,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.7.0';
+  var VERSION = '1.8.0';
   var KOFI = 'https://ko-fi.com/eduoct';
 
   // Só monta a UI no site certo. Fora daqui, sai sem tocar na página.
@@ -1667,6 +1667,31 @@
     'birthday', 'treatment', 'ffp', 'comId', 'cpfFromFFP', 'status', 'info', 'extra'];
   var DICA_FAVORITO = '\n\n👉 Clique no favorito Reserva TudoAzul de novo NA PÁGINA QUE ABRIU: ele preenche os ' +
     'hóspedes na hora, com os dados guardados aqui (valem 15 min), sem consultar nada.';
+  // v1.8.0: no celular o navegador pausa a aba que ficou para trás (o Safari do
+  // iPhone quase na hora), então a vigia desta aba pode só rodar quando a pessoa
+  // voltar. O caminho que não depende disso é o favorito na página que abriu.
+  var DICA_CELULAR = '\n\n📱 No celular, o navegador pode pausar esta aba enquanto você está na outra. ' +
+    'Se a página da reserva ficar sem os hóspedes, toque no favorito Reserva TudoAzul NELA: ele preenche ' +
+    'na hora (os dados ficam guardados por 15 min).';
+
+  // ============================================================================
+  // v1.8.0: celular (iPhone Safari / Chrome Android)
+  // Tela estreita = celular em pé: o painel ocupa a largura toda. Ponteiro
+  // "grosso" (toque) = campos com fonte 16 px, senão o Safari do iPhone dá zoom
+  // na página a cada campo tocado.
+  // ============================================================================
+  var LARGURA_PAINEL = 410, LARGURA_MIN = 260, TELA_ESTREITA = 440;
+  function telaLargura(win) {
+    win = win || window;
+    var de = win.document && win.document.documentElement;
+    return win.innerWidth || (de && de.clientWidth) || 1024;
+  }
+  function ehToque(win) {
+    win = win || window;
+    try { return !!(win.matchMedia && win.matchMedia('(pointer: coarse)').matches); }
+    catch (e) { return false; }
+  }
+  function ehCelular(win) { return ehToque(win) || telaLargura(win) < TELA_ESTREITA; }
 
   function guardarPendente(refs) {
     var agora = Date.now();
@@ -1862,7 +1887,10 @@
     var box = d.createElement('div');
     box.id = 'azul-pax-aviso';
     box.setAttribute('role', 'status');
-    box.style.cssText = 'position:fixed;top:12px;right:12px;max-width:360px;z-index:2147483647;' +
+    var onde = telaLargura(win) < TELA_ESTREITA
+      ? 'top:8px;left:8px;right:8px;max-height:70vh;overflow:auto;'     // celular: largura toda
+      : 'top:12px;right:12px;max-width:360px;';
+    box.style.cssText = 'position:fixed;' + onde + 'z-index:2147483647;box-sizing:border-box;' +
       'background:#101828;color:#e6edf7;font:13px/1.45 system-ui,Segoe UI,Arial;border-radius:10px;' +
       'box-shadow:0 10px 40px rgba(0,0,0,.5);padding:12px 14px;border-left:4px solid ' + (ok ? '#48bb78' : '#ecc94b');
     var itens = [].concat(
@@ -2113,7 +2141,8 @@
     render();
     log('📝 abrindo a página da reserva numa aba nova (só a seleção da tarifa, o POST 1)…\n' +
         'Quando o formulário aparecer, eu preencho os hóspedes. Nada é enviado.' +
-        (guardou ? '' : '\n(não consegui guardar os hóspedes no navegador: o plano B do favorito não vai funcionar)'));
+        (guardou ? '' : '\n(não consegui guardar os hóspedes no navegador: o plano B do favorito não vai funcionar)') +
+        (guardou && ehCelular() ? DICA_CELULAR : ''));
     vigiarAbaNova(win, Date.now());
   }
 
@@ -2167,16 +2196,57 @@
 
   var panel = document.createElement('div');
   panel.id = 'azul-pax-panel';
+  var toque = ehToque();
   panel.style.cssText = [
-    'position:fixed', 'top:12px', 'right:12px', 'width:410px', 'max-height:92vh',
-    'overflow:auto', 'z-index:2147483647', 'background:#101828', 'color:#e6edf7',
-    'font:13px/1.45 system-ui,Segoe UI,Arial', 'border-radius:10px',
-    'box-shadow:0 10px 40px rgba(0,0,0,.5)', 'padding:14px'
+    'position:fixed', 'top:12px', 'right:12px', 'width:' + LARGURA_PAINEL + 'px', 'max-height:92vh',
+    'overflow:auto', 'overscroll-behavior:contain', '-webkit-overflow-scrolling:touch',
+    'box-sizing:border-box', 'z-index:2147483647', 'background:#101828', 'color:#e6edf7',
+    'font:' + (toque ? '14px' : '13px') + '/1.45 system-ui,Segoe UI,Arial', 'border-radius:10px',
+    'box-shadow:0 10px 40px rgba(0,0,0,.5)', 'padding:14px',
+    '-webkit-text-size-adjust:100%', 'text-size-adjust:100%',
+    // sem isto o Safari/Chrome do celular desenham o <select> nativo claro, com o
+    // texto claro do painel por cima: ilegível
+    'color-scheme:dark'
   ].join(';');
   document.body.appendChild(panel);
 
-  var css = 'width:100%;box-sizing:border-box;padding:5px 7px;margin:2px 0;border-radius:5px;' +
-            'border:1px solid #2d3748;background:#0b1220;color:#e6edf7';
+  // v1.8.0: posição e largura conforme a tela. Celular em pé: 8 px de margem dos
+  // dois lados e altura da área visível (dvh: a barra do Safari/Chrome entra e
+  // sai). Computador: 410 px no canto direito, como sempre (ou onde foi arrastado).
+  function aplicarLayout() {
+    var s = panel.style, larg = telaLargura();
+    state.estreita = larg < TELA_ESTREITA;
+    if (state.estreita) {
+      s.top = '8px';
+      s.right = '8px';
+      if (state.min) { s.left = 'auto'; s.width = Math.min(LARGURA_MIN, larg - 16) + 'px'; }
+      else { s.left = '8px'; s.width = 'auto'; }
+      s.maxHeight = 'calc(100vh - 16px)';
+      s.maxHeight = 'calc(100dvh - 16px)';   // navegador sem dvh ignora e fica o vh
+      s.padding = '12px';
+    } else {
+      if (!state.arrastado) { s.top = '12px'; s.right = '12px'; s.left = 'auto'; }
+      s.width = Math.max(240, Math.min(state.min ? LARGURA_MIN : LARGURA_PAINEL, larg - 24)) + 'px';
+      s.maxHeight = '92vh';
+      s.padding = '14px';
+    }
+  }
+  function aoRedimensionar() {
+    if (!panel.isConnected) {
+      window.removeEventListener('resize', aoRedimensionar);
+      window.removeEventListener('orientationchange', aoRedimensionar);
+      return;
+    }
+    aplicarLayout();
+  }
+  window.addEventListener('resize', aoRedimensionar);
+  window.addEventListener('orientationchange', aoRedimensionar);
+
+  // min-width:0 deixa o campo encolher dentro da linha flex (sem ele o <input>
+  // fica com ~170 px e a linha vaza da tela no celular); 16 px no toque = sem zoom
+  var css = 'width:100%;min-width:0;box-sizing:border-box;padding:5px 7px;margin:2px 0;border-radius:5px;' +
+            'border:1px solid #2d3748;background:#0b1220;color:#e6edf7' +
+            (toque ? ';font-size:16px;padding:7px 8px' : '');
   var btn = 'padding:8px;border:0;border-radius:6px;color:#fff;cursor:pointer';
 
   function summary() {
@@ -2329,25 +2399,26 @@
           '<span style="color:' + color + '">' + esc(p.status) + '</span>' +
         '</div>' +
         '<div style="display:flex;gap:4px">' +
-          '<select data-f="docKind" data-i="' + i + '" style="' + css + ';width:92px">' +
+          '<select data-f="docKind" data-i="' + i + '" style="' + css + ';width:92px;flex:0 0 92px">' +
             '<option value="cpf"' + (p.docKind === 'cpf' ? ' selected' : '') + '>CPF</option>' +
             '<option value="ffp"' + (p.docKind === 'ffp' ? ' selected' : '') + '>TudoAzul</option>' +
           '</select>' +
-          '<input data-f="doc" data-i="' + i + '" value="' + esc(p.doc) + '" placeholder="documento" style="' + css + '">' +
-          '<button data-act="lookup" data-i="' + i + '" style="' + btn + ';background:#2b6cb0;padding:5px 9px">🔍</button>' +
+          '<input data-f="doc" data-i="' + i + '" value="' + esc(p.doc) + '" placeholder="documento" inputmode="numeric" style="' + css + ';flex:1 1 0">' +
+          '<button data-act="lookup" data-i="' + i + '" aria-label="consultar documento" style="' + btn + ';background:#2b6cb0;padding:5px 9px;flex:0 0 auto;min-width:40px">🔍</button>' +
         '</div>' +
         '<div style="display:flex;gap:4px">' +
           '<input data-f="name" data-i="' + i + '" value="' + esc(p.name) + '" placeholder="Nome" style="' + css + '">' +
           '<input data-f="surname" data-i="' + i + '" value="' + esc(p.surname) + '" placeholder="Sobrenome" style="' + css + '">' +
         '</div>' +
-        '<div style="display:flex;gap:4px">' +
-          '<input data-f="birthday" data-i="' + i + '" value="' + esc(p.birthday) + '" placeholder="dd/mm/aaaa" style="' + css + ';width:110px">' +
-          '<select data-f="treatment" data-i="' + i + '" style="' + css + ';width:120px">' +
+        // v1.8.0: quebra linha em tela estreita (o nº TudoAzul desce) em vez de espremer a data
+        '<div style="display:flex;flex-wrap:wrap;column-gap:4px">' +
+          '<input data-f="birthday" data-i="' + i + '" value="' + esc(p.birthday) + '" placeholder="dd/mm/aaaa" inputmode="numeric" style="' + css + ';width:110px;flex:1 0 110px">' +
+          '<select data-f="treatment" data-i="' + i + '" style="' + css + ';width:120px;flex:1 0 100px">' +
             p.titles.map(function (t) {
               return '<option value="' + esc(t.value) + '"' + (p.treatment === t.value ? ' selected' : '') + '>' + esc(t.text) + '</option>';
             }).join('') +
           '</select>' +
-          '<input data-f="ffp" data-i="' + i + '" value="' + esc(p.ffp) + '" placeholder="nº TudoAzul" style="' + css + '">' +
+          '<input data-f="ffp" data-i="' + i + '" value="' + esc(p.ffp) + '" placeholder="nº TudoAzul" inputmode="numeric" style="' + css + ';flex:1 1 120px">' +
         '</div>' +
         extrasBlock(p, i) +
         (p.ageIncerta
@@ -2359,7 +2430,7 @@
           : '') +
       '</div>';
     }).join('') +
-    '<div style="display:flex;gap:6px;margin:-2px 0 4px">' +
+    '<div style="display:flex;flex-wrap:wrap;gap:6px;margin:-2px 0 4px">' +
       '<button data-act="lookup-all" title="consulta cada documento no cadastro do TudoAzul" ' +
               'style="' + btn + ';background:#2b6cb0;flex:1">Consultar CPFs</button>' +
       '<button data-act="save-preset" title="salvar estes passageiros como padrão" ' +
@@ -2397,7 +2468,7 @@
                'background:#1a1a10;color:#c9d6e5;font-size:12px';
     var grande = btn + ';font-weight:600;font-size:13px;line-height:1.3;padding:9px 10px;min-height:44px';
     var enviar = '<button data-act="send" title="vai direto à tela de confirmação (cupom) — pula a página das políticas do hotel" ' +
-                 'style="' + grande + ';background:#2f855a;flex:1">Continuar para o cupom →</button>';
+                 'style="' + grande + ';background:#2f855a;flex:1 1 150px">Continuar para o cupom →</button>';
     if (state.mode === 'form') {
       return '<div style="' + nota + '">' +
           'Você está na página da reserva: as <strong>políticas do hotel</strong> (cancelamento, check-in/out, ' +
@@ -2414,11 +2485,11 @@
         '<strong>📝 Abrir a página da reserva preenchida</strong> abre, numa aba nova, a página normal do site, ' +
         'com as políticas e os hóspedes já preenchidos. Você confere e clica em "Continuar" do site.' +
       '</div>' +
-      '<div style="display:flex;gap:6px;margin-top:8px">' +
+      '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">' +
         enviar +
         '<button data-act="abrir-preenchida"' + (abrindo ? ' disabled aria-busy="true"' : '') +
           ' title="abre a booking.aspx do site numa aba nova, com os hóspedes preenchidos — não pula as políticas, não envia nada" ' +
-          'style="' + grande + ';background:#2c5282;border:1px solid #63b3ed;flex:1' + (abrindo ? ';opacity:.7;cursor:wait' : '') + '">' +
+          'style="' + grande + ';background:#2c5282;border:1px solid #63b3ed;flex:1 1 150px' + (abrindo ? ';opacity:.7;cursor:wait' : '') + '">' +
           (abrindo ? '⏳ Abrindo a página da reserva…' : '📝 Abrir a página da reserva preenchida') +
         '</button>' +
       '</div>';
@@ -2427,24 +2498,29 @@
   function header() {
     var modo = state.mode === 'form' ? 'formulário' : state.mode === 'results' ? 'resultados' : 'sem form';
     return '' +
-      '<div data-act="drag" style="display:flex;align-items:center;gap:8px;margin:-14px -14px 8px;padding:10px 14px;' +
-             'background:#0a2540;border-radius:10px 10px 0 0;cursor:move;user-select:none">' +
+      '<div data-act="drag" style="display:flex;align-items:center;gap:8px;margin:-' + (state.estreita ? 12 : 14) + 'px -' +
+             (state.estreita ? 12 : 14) + 'px 8px;padding:10px ' + (state.estreita ? 12 : 14) + 'px;' +
+             'background:#0a2540;border-radius:10px 10px 0 0;user-select:none;-webkit-user-select:none;' +
+             (state.estreita ? '' : 'cursor:move;touch-action:none') + '">' +
         '<span style="width:6px;height:18px;background:#00a3e0;border-radius:3px"></span>' +
         '<strong style="flex:1">Reserva TudoAzul <span style="font-weight:400;color:#8aa0b8;font-size:11px">v' + VERSION + '</span></strong>' +
         '<span style="color:#8aa0b8;font-size:11px">' + modo + '</span>' +
-        '<button data-act="min" title="minimizar" style="background:none;border:0;color:#9aa7b8;cursor:pointer;font-size:15px">' +
+        '<button data-act="min" title="minimizar" aria-label="minimizar" style="' + botaoTopo + '">' +
           (state.min ? '▢' : '—') + '</button>' +
-        '<button data-act="close" title="fechar" style="background:none;border:0;color:#9aa7b8;cursor:pointer;font-size:15px">✕</button>' +
+        '<button data-act="close" title="fechar" aria-label="fechar" style="' + botaoTopo + '">✕</button>' +
       '</div>';
   }
 
+  // alvo de toque de 36 px nos botões do cabeçalho (o ✕ de 15 px é difícil no dedo)
+  var botaoTopo = 'background:none;border:0;color:#9aa7b8;cursor:pointer;font-size:15px;' +
+                  'min-width:36px;min-height:36px;padding:0';
+
   function render() {
+    aplicarLayout();
     if (state.min) {
-      panel.style.width = '260px';
       panel.innerHTML = header();
       return;
     }
-    panel.style.width = '410px';
     panel.innerHTML =
       header() +
       '<div style="color:#9aa7b8;margin-bottom:10px">' + esc(summary()) +
@@ -2541,20 +2617,40 @@
         : (state.ultimoEnvio ? 'ok' : 'ainda não rodou')),
       'jQuery: ' + ($.fn && $.fn.jquery ? $.fn.jquery : '?'),
       'navegador: ' + navigator.userAgent,
+      'tela: ' + telaLargura() + 'x' + (window.innerHeight || '?') + ' · toque: ' + (ehToque() ? 'sim' : 'não') +
+        ' · painel: ' + (state.estreita ? 'celular (largura toda)' : 'canto direito'),
       (state.ultimaRespostaErro ? '--- resposta do POST 2 ---\n' + state.ultimaRespostaErro : ''),
       '--- último log ---',
       lastLog || '(vazio)'
     ].join('\n');
 
     console.log(d);
+    // v1.8.0: no celular não há console (F12) e o clipboard pode recusar. Sem
+    // cópia garantida, o texto aparece num campo para selecionar e copiar à mão.
+    function mostrarParaCopiar() {
+      log('🩺 não consegui copiar sozinho: o diagnóstico está no campo abaixo. Toque nele, ' +
+          'selecione tudo e copie (sem nome, CPF ou nº de programa).');
+      var el = panel.querySelector('#azul-pax-log');
+      if (!el) return;
+      var ta = document.createElement('textarea');
+      ta.readOnly = true;
+      ta.value = d;
+      ta.setAttribute('data-f', 'diag-texto');
+      ta.setAttribute('aria-label', 'diagnóstico para copiar');
+      ta.style.cssText = 'display:block;width:100%;min-width:0;box-sizing:border-box;height:140px;margin-top:6px;' +
+        'background:#101828;color:#c9d6e5;border:1px solid #2d3748;border-radius:5px;font:12px monospace';
+      ta.addEventListener('focus', function () { try { ta.select(); } catch (e) { /* ok */ } });
+      el.appendChild(ta);
+    }
+    var promessa = null;
     try {
-      if (navigator.clipboard) {
-        navigator.clipboard.writeText(d);
-        log('🩺 diagnóstico copiado — cole na mensagem de suporte.\n(sem nome, CPF ou nº de programa)');
-        return;
-      }
-    } catch (e) { /* segue pro fallback */ }
-    log('🩺 diagnóstico impresso no console (F12) — copie de lá.');
+      if (navigator.clipboard && navigator.clipboard.writeText) promessa = navigator.clipboard.writeText(d);
+    } catch (e) { promessa = null; }
+    if (!promessa || typeof promessa.then !== 'function') { mostrarParaCopiar(); return; }
+    log('🩺 copiando o diagnóstico…');
+    promessa.then(function () {
+      log('🩺 diagnóstico copiado — cole na mensagem de suporte.\n(sem nome, CPF ou nº de programa)');
+    }, mostrarParaCopiar);
   }
 
   // ------------------------------------------------------------- ações
@@ -3034,22 +3130,33 @@
   }
   observarResultados();
 
-  // arrastar pelo cabeçalho
-  panel.addEventListener('mousedown', function (e) {
-    if (e.target.getAttribute('data-act') !== 'drag') return;
+  // arrastar pelo cabeçalho. v1.8.0: Pointer Events (mouse, dedo e caneta; iOS 13+ e
+  // Chrome Android); navegador sem eles cai no mouse. Celular em pé não arrasta:
+  // o painel já ocupa a largura e o gesto tem que rolar o painel.
+  var EV = window.PointerEvent
+    ? { down: 'pointerdown', move: 'pointermove', up: 'pointerup', cancel: 'pointercancel' }
+    : { down: 'mousedown', move: 'mousemove', up: 'mouseup', cancel: null };
+  panel.addEventListener(EV.down, function (e) {
+    var alvo = e.target && e.target.closest ? e.target.closest('[data-act]') : e.target;
+    if (!alvo || alvo.getAttribute('data-act') !== 'drag' || state.estreita) return;
+    if (e.button != null && e.button > 0) return;     // só o botão principal
     var r = panel.getBoundingClientRect();
     var dx = e.clientX - r.left, dy = e.clientY - r.top;
+    var maxX = Math.max(0, telaLargura() - 60), maxY = Math.max(0, (window.innerHeight || 600) - 40);
     function move(ev) {
-      panel.style.left = Math.max(0, ev.clientX - dx) + 'px';
-      panel.style.top = Math.max(0, ev.clientY - dy) + 'px';
+      panel.style.left = Math.min(maxX, Math.max(0, ev.clientX - dx)) + 'px';
+      panel.style.top = Math.min(maxY, Math.max(0, ev.clientY - dy)) + 'px';
       panel.style.right = 'auto';
+      state.arrastado = true;
     }
     function up() {
-      document.removeEventListener('mousemove', move);
-      document.removeEventListener('mouseup', up);
+      document.removeEventListener(EV.move, move);
+      document.removeEventListener(EV.up, up);
+      if (EV.cancel) document.removeEventListener(EV.cancel, up);
     }
-    document.addEventListener('mousemove', move);
-    document.addEventListener('mouseup', up);
+    document.addEventListener(EV.move, move);
+    document.addEventListener(EV.up, up);
+    if (EV.cancel) document.addEventListener(EV.cancel, up);
     e.preventDefault();
   });
 
